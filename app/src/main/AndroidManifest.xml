@@ -48,4 +48,3 @@
             android:foregroundServiceType="camera|microphone" />
     </application>
 </manifest>
-
