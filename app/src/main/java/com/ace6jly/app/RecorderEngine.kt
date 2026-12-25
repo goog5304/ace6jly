@@ -1,3 +1,204 @@
+package com.ace6jly.app
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.hardware.camera2.*
+import android.media.MediaRecorder
+import android.os.*
+import android.provider.Settings
+import android.view.Gravity
+import android.view.Surface
+import android.view.View
+import android.view.WindowManager
+import androidx.core.app.NotificationCompat
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.*
+
+class QianService : BaseRecorderService()
+class HouService : BaseRecorderService()
+class GuangService : BaseRecorderService()
+
+data class CameraOption(
+    val id: String,
+    val label: String,
+    val type: String
+)
+
+object CameraHelper {
+    fun detectCameras(context: Context): List<CameraOption> {
+        val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val list = mutableListOf<CameraOption>()
+        var foundBackMain = false
+        var foundFront = false
+        var foundWide = false
+
+        try {
+            for (id in manager.cameraIdList) {
+                val chars = manager.getCameraCharacteristics(id)
+                val facing = chars.get(CameraCharacteristics.LENS_FACING)
+                val focalLengths = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
+                val minFocal = focalLengths?.minOrNull() ?: 4.0f
+
+                if (facing == CameraCharacteristics.LENS_FACING_FRONT && !foundFront) {
+                    list.add(CameraOption(id, "前置镜头 (进程: qian)", "qian"))
+                    foundFront = true
+                } else if (facing == CameraCharacteristics.LENS_FACING_BACK) {
+                    if (!foundBackMain) {
+                        list.add(CameraOption(id, "后置主摄 (进程: hou)", "hou"))
+                        foundBackMain = true
+                    } else if (!foundWide && minFocal < 3.5f) {
+                        list.add(CameraOption(id, "后置超广角 [ID:$id] (进程: guang)", "guang"))
+                        foundWide = true
+                    }
+                }
+            }
+            if (!foundWide) {
+                val fallbackId = if (manager.cameraIdList.contains("2")) "2" else "0"
+                list.add(CameraOption(fallbackId, "后置广角模式 (进程: guang)", "guang"))
+            }
+        } catch (e: Exception) {
+            list.add(CameraOption("0", "后置主摄 (进程: hou)", "hou"))
+            list.add(CameraOption("1", "前置镜头 (进程: qian)", "qian"))
+            list.add(CameraOption("2", "后置广角 (进程: guang)", "guang"))
+        }
+        return list
+    }
+
+    fun applyRootKeepAlive(packageName: String) {
+        Thread {
+            try {
+                val cmds = arrayOf(
+                    "su", "-c",
+                    "cmd appops set $packageName CAMERA allow; " +
+                    "cmd appops set $packageName RECORD_AUDIO allow; " +
+                    "cmd appops set $packageName SYSTEM_ALERT_WINDOW allow; " +
+                    "dumpsys deviceidle whitelist +$packageName; " +
+                    "renice -n -10 -p \$(pgrep -f $packageName)"
+                )
+                Runtime.getRuntime().exec(cmds).waitFor()
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
+}
+
+abstract class BaseRecorderService : Service() {
+
+    private var cameraDevice: CameraDevice? = null
+    private var captureSession: CameraCaptureSession? = null
+    private var mediaRecorder: MediaRecorder? = null
+    private var backgroundThread: HandlerThread? = null
+    private var backgroundHandler: Handler? = null
+    private var dummyOverlayView: View? = null
+    private var isRecording = false
+
+    private val segmentRunnable = object : Runnable {
+        override fun run() {
+            if (isRecording) {
+                restartSegment()
+            }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "STOP_RECORD") {
+            stopEverything()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        startForegroundNotification()
+        CameraHelper.applyRootKeepAlive(packageName)
+        attachInvisibleOverlay()
+
+        if (!isRecording) {
+            startBackgroundThread()
+            startRecordingFlow()
+        }
+        return START_STICKY
+    }
+
+    private fun startForegroundNotification() {
+        val channelId = "ai_haoyong_rec_channel"
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "后台运行服务",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            manager.createNotificationChannel(channel)
+        }
+        val procName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Application.getProcessName() else "后台服务"
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setContentTitle("AI好用 正在运行")
+            .setContentText("当前进程: $procName | 导航时可持续后台工作")
+            .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setOngoing(true)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            startForeground(
+                1001,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            )
+        } else {
+            startForeground(1001, notification)
+        }
+    }
+
+    private fun attachInvisibleOverlay() {
+        if (dummyOverlayView != null || !Settings.canDrawOverlays(this)) return
+        try {
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            val view = View(this)
+            val params = WindowManager.LayoutParams(
+                1, 1,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+            }
+            wm.addView(view, params)
+            dummyOverlayView = view
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun removeInvisibleOverlay() {
+        dummyOverlayView?.let {
+            try {
+                (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it)
+            } catch (_: Exception) {
+            }
+            dummyOverlayView = null
+        }
+    }
+
+    private fun startBackgroundThread() {
+        backgroundThread = HandlerThread("CamBgThread").also { it.start() }
+        backgroundHandler = Handler(backgroundThread!!.looper)
+    }
+
+    private fun stopBackgroundThread() {
+        backgroundThread?.quitSafely()
+        try {
+            backgroundThread?.join()
+            backgroundThread = null
+            backgroundHandler = null
+        } catch (_: Exception) {
+        }
+    }
     private fun getPrefs() = getSharedPreferences("ace6jly_prefs", MODE_MULTI_PROCESS)
 
     private fun createOutputFile(): File {
