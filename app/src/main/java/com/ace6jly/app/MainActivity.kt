@@ -48,7 +48,12 @@ fun DashCamScreen() {
     var resolution by remember { mutableStateOf(prefs.getString("resolution", "1080P") ?: "1080P") }
     var fps by remember { mutableIntStateOf(prefs.getInt("fps", 30)) }
     var prefix by remember { mutableStateOf(prefs.getString("prefix", "ACE_") ?: "ACE_") }
-    var suffix by remember { mutableStateOf(prefs.getString("suffix", "") ?: "") }
+    val defaultDir = remember {
+    java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES), "AIHaoYong").absolutePath
+}
+var savePath by remember { mutableStateOf(prefs.getString("save_path", defaultDir) ?: defaultDir) }
+var suffix by remember { mutableStateOf(prefs.getString("suffix", ".MP4") ?: ".MP4") }
+
     var segmentMin by remember { mutableIntStateOf(prefs.getInt("segment_min", 3)) }
     var maxGb by remember { mutableIntStateOf(prefs.getInt("max_gb", 10)) }
     var recordAudio by remember { mutableStateOf(prefs.getBoolean("audio", true)) }
@@ -79,6 +84,7 @@ fun DashCamScreen() {
             .putInt("fps", fps)
             .putString("prefix", prefix)
             .putString("suffix", suffix)
+            .putString("save_path", savePath.trim().ifEmpty { defaultDir })
             .putInt("segment_min", segmentMin)
             .putInt("max_gb", maxGb)
             .putBoolean("audio", recordAudio)
@@ -176,39 +182,47 @@ fun DashCamScreen() {
                 }
             }
         }
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("3. 保存文件名规则", fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = prefix,
-                        onValueChange = { prefix = it },
-                        label = { Text("前缀") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = suffix,
-                        onValueChange = { suffix = it },
-                        label = { Text("后缀") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                }
-                Text(
-                    "预览: ${prefix}20261224_120000${suffix}.mp4",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+Card(modifier = Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("3. 自定义保存路径与后缀", fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = savePath,
+            onValueChange = { savePath = it },
+            label = { Text("保存文件夹路径（不存在自动创建）") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = prefix,
+                onValueChange = { prefix = it },
+                label = { Text("前缀") },
+                modifier = Modifier.weight(1f),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = suffix,
+                onValueChange = { suffix = it },
+                label = { Text("文件后缀 (如 .MP4)") },
+                modifier = Modifier.weight(1f),
+                singleLine = true
+            )
         }
+        val previewExt = if (suffix.trim().startsWith(".")) suffix.trim() else ".${suffix.trim().ifEmpty { "MP4" }}"
+        Text(
+            "预览: ${savePath.trim()}/${prefix}20261224_120000${previewExt}",
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("4. 循环录制与录音", fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1, 3, 5).forEach { min ->
+                    listOf(1, 3, 5，10).forEach { min ->
                         FilterChip(
                             selected = segmentMin == min,
                             onClick = { segmentMin = min },
