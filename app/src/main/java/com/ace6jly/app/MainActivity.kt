@@ -222,7 +222,7 @@ Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("4. 循环录制与录音", fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1, 3, 5，10).forEach { min ->
+                    listOf(1, 3, 5, 10).forEach { min ->
                         FilterChip(
                             selected = segmentMin == min,
                             onClick = { segmentMin = min },
