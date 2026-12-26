@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <application
+        <application
         android:allowBackup="true"
         android:label="AI好用"
         android:supportsRtl="true"
@@ -26,6 +26,34 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 新增的 4 个快捷活动入口 -->
+        <activity
+            android:name=".QianActivity"
+            android:label="Qian (前置录制)"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <activity
+            android:name=".HouActivity"
+            android:label="Hou (后置录制)"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <activity
+            android:name=".GuangActivity"
+            android:label="Guang (广角录制)"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <activity
+            android:name=".StopActivity"
+            android:label="Stop (停止并保存)"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- 原有的三个独立进程 <service> 保留在下面不动 -->
+
 
         <service
             android:name=".QianService"
