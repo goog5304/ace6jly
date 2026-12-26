@@ -201,25 +201,38 @@ abstract class BaseRecorderService : Service() {
     }
     private fun getPrefs() = getSharedPreferences("ace6jly_prefs", MODE_MULTI_PROCESS)
 
+    private fun getNormalizedExt(raw: String?): String {
+        val cleaned = (raw ?: ".MP4").trim().replace(Regex("[\\\\/:*?\"<>|]"), "")
+        return when {
+            cleaned.isEmpty() -> ".MP4"
+            cleaned.startsWith(".") -> cleaned
+            else -> ".$cleaned"
+        }
+    }
+
     private fun createOutputFile(): File {
         val prefs = getPrefs()
         val prefix = prefs.getString("prefix", "REC_") ?: "REC_"
-        val suffix = prefs.getString("suffix", "") ?: ""
+        val ext = getNormalizedExt(prefs.getString("suffix", ".MP4"))
         val maxGb = prefs.getInt("max_gb", 10)
 
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "AIHaoYong")
-        if (!dir.exists()) dir.mkdirs()
+        val defaultDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "AIHaoYong")
+        val customPath = prefs.getString("save_path", defaultDir.absolutePath)?.trim()
+        var dir = if (!customPath.isNullOrEmpty()) File(customPath) else defaultDir
+        if (!dir.exists() && !dir.mkdirs()) {
+            dir = defaultDir
+            if (!dir.exists()) dir.mkdirs()
+        }
 
-        cleanOldFilesIfNeeded(dir, maxGb * 1024L * 1024L * 1024L)
+        cleanOldFilesIfNeeded(dir, ext, maxGb * 1024L * 1024L * 1024L)
 
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         val safePrefix = prefix.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        val safeSuffix = suffix.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        return File(dir, "${safePrefix}${timeStamp}${safeSuffix}.mp4")
+        return File(dir, "${safePrefix}${timeStamp}${ext}")
     }
 
-    private fun cleanOldFilesIfNeeded(dir: File, maxBytes: Long) {
-        val files = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".mp4") }
+    private fun cleanOldFilesIfNeeded(dir: File, ext: String, maxBytes: Long) {
+        val files = dir.listFiles()?.filter { it.isFile && it.name.endsWith(ext, ignoreCase = true) }
             ?.sortedBy { it.lastModified() }?.toMutableList() ?: return
         var totalSize = files.sumOf { it.length() }
         while (totalSize > maxBytes && files.size > 1) {
@@ -228,6 +241,7 @@ abstract class BaseRecorderService : Service() {
             oldest.delete()
         }
     }
+
 
     private fun setupMediaRecorder(): MediaRecorder {
         val prefs = getPrefs()
