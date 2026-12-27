@@ -55,7 +55,7 @@
         <!-- 原有的三个独立进程 <service> 保留在下面不动 -->
 
 
-        <service
+               <service
             android:name=".QianService"
             android:process=":qian"
             android:enabled="true"
@@ -69,7 +69,7 @@
             android:exported="false"
             android:foregroundServiceType="camera|microphone" />
 
-                <service
+        <service
             android:name=".GuangService"
             android:process=":guang"
             android:enabled="true"
@@ -77,8 +77,30 @@
             android:foregroundServiceType="camera|microphone" />
 
         <service
-            android:name=".DashcamTileService"
-            android:label="AI好用快捷开关"
+            android:name=".QianTileService"
+            android:label="前置录制"
+            android:icon="@android:drawable/ic_menu_camera"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".HouTileService"
+            android:label="后置录制"
+            android:icon="@android:drawable/ic_menu_camera"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".GuangTileService"
+            android:label="广角录制"
             android:icon="@android:drawable/ic_menu_camera"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
