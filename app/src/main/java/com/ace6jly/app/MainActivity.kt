@@ -286,12 +286,15 @@ Card(modifier = Modifier.fillMaxWidth()) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
-            ) {
+            ) 
+                        {
                 Text("停止后台录制", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
-    object ConfigStore {
+}
+
+object ConfigStore {
     fun save(context: Context, key: String, value: String) {
         try {
             val file = java.io.File(context.filesDir, "cfg_$key.txt")
@@ -307,6 +310,4 @@ Card(modifier = Modifier.fillMaxWidth()) {
             defaultVal
         }
     }
-}
-
 }
