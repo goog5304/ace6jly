@@ -228,8 +228,24 @@ abstract class BaseRecorderService : Service() {
 
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         val safePrefix = prefix.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        return File(dir, "${safePrefix}${timeStamp}${ext}")
+        currentTargetExt = ext
+        val file = File(dir, "${safePrefix}${timeStamp}.mp4")
+        currentRecordingFile = file
+        return file
     }
+
+    private var currentTargetExt = ".MP4"
+    private var currentRecordingFile: File? = null
+
+    private fun finalizeFileExtension() {
+        val file = currentRecordingFile ?: return
+        currentRecordingFile = null
+        if (file.exists() && !currentTargetExt.equals(".mp4", ignoreCase = true)) {
+            val newName = file.name.removeSuffix(".mp4") + currentTargetExt
+            file.renameTo(File(file.parentFile, newName))
+        }
+    }
+
 
     private fun cleanOldFilesIfNeeded(dir: File, ext: String, maxBytes: Long) {
         val files = dir.listFiles()?.filter { it.isFile && it.name.endsWith(ext, ignoreCase = true) }
@@ -359,6 +375,7 @@ abstract class BaseRecorderService : Service() {
             mediaRecorder?.reset()
             mediaRecorder?.release()
             mediaRecorder = null
+            finalizeFileExtension()
         } catch (_: Exception) {
         }
 
@@ -386,7 +403,7 @@ abstract class BaseRecorderService : Service() {
             mediaRecorder?.release()
         } catch (_: Exception) {}
         mediaRecorder = null
-
+finalizeFileExtension()
         try {
             cameraDevice?.close()
         } catch (_: Exception) {}
