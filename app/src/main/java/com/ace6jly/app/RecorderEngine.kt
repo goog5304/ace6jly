@@ -294,17 +294,40 @@ abstract class BaseRecorderService : Service() {
             oldest.delete()
         }
     }
+        private fun getSupportedVideoSize(cameraId: String, prefer4K: Boolean): Pair<Int, Int> {
+        return try {
+            val manager = getSystemService(CAMERA_SERVICE) as CameraManager
+            val chars = manager.getCameraCharacteristics(cameraId)
+            val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            val sizes = map?.getOutputSizes(MediaRecorder::class.java)?.toList().orEmpty()
+            val targetW = if (prefer4K) 3840 else 1920
+            val targetH = if (prefer4K) 2160 else 1080
+
+            val exact = sizes.find { it.width == targetW && it.height == targetH }
+            if (exact != null) return Pair(exact.width, exact.height)
+
+            val fallback1080 = sizes.find { it.width == 1920 && it.height == 1080 }
+            if (fallback1080 != null) return Pair(fallback1080.width, fallback1080.height)
+
+            val best16x9 = sizes.filter { it.width <= 1920 && it.width * 9 == it.height * 16 }
+                .maxByOrNull { it.width * it.height }
+            if (best16x9 != null) Pair(best16x9.width, best16x9.height) else Pair(1280, 720)
+        } catch (_: Exception) {
+            Pair(1920, 1080)
+        }
+    }
+
     private fun setupMediaRecorder(): MediaRecorder {
         val prefs = getPrefs()
         val is4K = prefs.getString("resolution", "1080P") == "4K"
-        val fps = prefs.getInt("fps", 30)
+        val fps = prefs.getInt("fps", 60)
         val hasAudioPerm = androidx.core.content.ContextCompat.checkSelfPermission(
             this, android.Manifest.permission.RECORD_AUDIO
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val recordAudio = prefs.getBoolean("audio", true) && hasAudioPerm
 
-        val width = if (is4K) 3840 else 1920
-        val height = if (is4K) 2160 else 1080
+        val cameraId = prefs.getString("camera_id", "0") ?: "0"
+        val (width, height) = getSupportedVideoSize(cameraId, is4K)
         val bitRate = when {
             is4K && fps >= 60 -> 60_000_000
             is4K -> 35_000_000
