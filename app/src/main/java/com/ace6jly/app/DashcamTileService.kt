@@ -9,27 +9,36 @@ import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
 
 @RequiresApi(Build.VERSION_CODES.N)
-class DashcamTileService : TileService() {
+abstract class BaseCamTileService(
+    private val targetType: String,
+    private val serviceClass: Class<*>
+) : TileService() {
 
-    // 每次下拉展开快捷设置面板、磁贴变为可见时触发
     override fun onStartListening() {
         super.onStartListening()
-        updateTileState(isServiceRunning(HouService::class.java))
+        updateTileState(isServiceRunning(serviceClass))
     }
 
-    // 点击磁贴时触发
     override fun onClick() {
         super.onClick()
-        val serviceIntent = Intent(this, HouService::class.java)
-        val isRunning = isServiceRunning(HouService::class.java)
+        val isRunning = isServiceRunning(serviceClass)
+        val serviceIntent = Intent(this, serviceClass)
 
         if (isRunning) {
-            // 正在运行 -> 停止服务
             stopService(serviceIntent)
             updateTileState(false)
         } else {
-            // 未运行 -> 启动服务
-            // 注意：Android 8.0+ 若 HouService 为前台服务，建议使用 startForegroundService
+            listOf(QianService::class.java, HouService::class.java, GuangService::class.java).forEach { cls ->
+                if (cls != serviceClass) stopService(Intent(this, cls))
+            }
+
+            val cameras = CameraHelper.detectCameras(this)
+            val targetCam = cameras.find { it.type == targetType } ?: cameras.first()
+            getSharedPreferences("ace6jly_prefs", Context.MODE_MULTI_PROCESS).edit()
+                .putString("cam_type", targetType)
+                .putString("camera_id", targetCam.id)
+                .commit()
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(serviceIntent)
             } else {
@@ -39,33 +48,32 @@ class DashcamTileService : TileService() {
         }
     }
 
-    /**
-     * 更新快捷磁贴的激活状态与副标题
-     */
     private fun updateTileState(isActive: Boolean) {
         val tile = qsTile ?: return
         tile.state = if (isActive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        
-        // Android 10 (API 29) 及以上支持副标题显示运行状态
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (isActive) "录制中" else "已停止"
+            tile.subtitle = if (isActive) "录制中" else "点击开始"
         }
-        
-        // 刷新磁贴 UI
         tile.updateTile()
     }
 
-    /**
-     * 检查目标服务当前是否处于运行状态
-     */
     @Suppress("DEPRECATION")
-    private fun isServiceRunning(serviceClass: Class<*>): Boolean {
+    private fun isServiceRunning(targetClass: Class<*>): Boolean {
         val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         for (service in manager.getRunningServices(Int.MAX_VALUE)) {
-            if (serviceClass.name == service.service.className) {
+            if (targetClass.name == service.service.className) {
                 return true
             }
         }
         return false
     }
 }
+
+@RequiresApi(Build.VERSION_CODES.N)
+class QianTileService : BaseCamTileService("qian", QianService::class.java)
+
+@RequiresApi(Build.VERSION_CODES.N)
+class HouTileService : BaseCamTileService("hou", HouService::class.java)
+
+@RequiresApi(Build.VERSION_CODES.N)
+class GuangTileService : BaseCamTileService("guang", GuangService::class.java)
