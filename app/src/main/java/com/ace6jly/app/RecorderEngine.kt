@@ -68,7 +68,7 @@ object CameraHelper {
         return list
     }
 
-    fun applyRootKeepAlive(packageName: String) {
+        fun applyRootKeepAlive(packageName: String) {
         Thread {
             try {
                 val cmds = arrayOf(
@@ -76,6 +76,10 @@ object CameraHelper {
                     "cmd appops set $packageName CAMERA allow; " +
                     "cmd appops set $packageName RECORD_AUDIO allow; " +
                     "cmd appops set $packageName SYSTEM_ALERT_WINDOW allow; " +
+                    "cmd appops set $packageName START_FOREGROUND allow; " +
+                    "cmd appops set $packageName RUN_IN_BACKGROUND allow; " +
+                    "cmd appops set $packageName RUN_ANY_IN_BACKGROUND allow; " +
+                    "cmd appops set $packageName MANAGE_EXTERNAL_STORAGE allow; " +
                     "dumpsys deviceidle whitelist +$packageName; " +
                     "renice -n -10 -p \$(pgrep -f $packageName)"
                 )
