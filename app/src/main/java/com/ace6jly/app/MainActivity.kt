@@ -185,12 +185,13 @@ var suffix by remember { mutableStateOf(prefs.getString("suffix", ".MP4") ?: ".M
         }
 Card(modifier = Modifier.fillMaxWidth()) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("3. 自定义保存路径与后缀", fontWeight = FontWeight.SemiBold)
+              Text("3. 自定义保存路径与后缀", fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
             value = savePath,
             onValueChange = {
                 savePath = it
                 prefs.edit().putString("save_path", it.trim()).commit()
+                ConfigStore.save(context, "save_path", it.trim())
             },
             label = { Text("保存文件夹路径（不存在自动创建）") },
             modifier = Modifier.fillMaxWidth(),
@@ -202,6 +203,7 @@ Card(modifier = Modifier.fillMaxWidth()) {
                 onValueChange = {
                     prefix = it
                     prefs.edit().putString("prefix", it).commit()
+                    ConfigStore.save(context, "prefix", it)
                 },
                 label = { Text("前缀") },
                 modifier = Modifier.weight(1f),
@@ -212,12 +214,14 @@ Card(modifier = Modifier.fillMaxWidth()) {
                 onValueChange = {
                     suffix = it
                     prefs.edit().putString("suffix", it).commit()
+                    ConfigStore.save(context, "suffix", it)
                 },
                 label = { Text("文件后缀 (如 .MP4)") },
                 modifier = Modifier.weight(1f),
                 singleLine = true
             )
         }
+
         val previewExt = if (suffix.trim().startsWith(".")) suffix.trim() else ".${suffix.trim().ifEmpty { "MP4" }}"
         Text(
             "预览: ${savePath.trim()}/${prefix}20261224_120000${previewExt}",
@@ -287,4 +291,22 @@ Card(modifier = Modifier.fillMaxWidth()) {
             }
         }
     }
+    object ConfigStore {
+    fun save(context: Context, key: String, value: String) {
+        try {
+            val file = java.io.File(context.filesDir, "cfg_$key.txt")
+            file.writeText(value)
+        } catch (_: Exception) {}
+    }
+
+    fun read(context: Context, key: String, defaultVal: String): String {
+        return try {
+            val file = java.io.File(context.filesDir, "cfg_$key.txt")
+            if (file.exists()) file.readText() else defaultVal
+        } catch (_: Exception) {
+            defaultVal
+        }
+    }
+}
+
 }
