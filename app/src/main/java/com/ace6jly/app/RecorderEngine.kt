@@ -130,22 +130,22 @@ abstract class BaseRecorderService : Service() {
         }
         return START_STICKY
     }
-
-        private fun startForegroundNotification() {
-        val hasCamera = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.CAMERA
-        ) == PackageManager.PERMISSION_GRANTED
-        val hasAudio = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
+    private fun startForegroundNotification() {
+        val hasCamera = androidx.core.content.ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.CAMERA
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val hasAudio = androidx.core.content.ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
         if (!hasCamera) {
             Handler(Looper.getMainLooper()).post {
-                Toast.makeText(this, "请先打开主界面授予相机权限", Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this, "请先打开主界面授予相机权限", android.widget.Toast.LENGTH_SHORT).show()
             }
             stopSelf()
             return
         }
+
 
         val channelId = "ai_haoyong_rec_channel"
         val manager = getSystemService(NotificationManager::class.java)
