@@ -199,7 +199,7 @@ abstract class BaseRecorderService : Service() {
         } catch (_: Exception) {
         }
     }
-    private fun getPrefs() = getSharedPreferences("ace6jly_prefs", MODE_MULTI_PROCESS)
+   private fun getPrefs() = getSharedPreferences("ace6jly_prefs", Context.MODE_PRIVATE)
 
     private fun getNormalizedExt(raw: String?): String {
         val cleaned = (raw ?: ".MP4").trim().replace(Regex("[\\\\/:*?\"<>|]"), "")
