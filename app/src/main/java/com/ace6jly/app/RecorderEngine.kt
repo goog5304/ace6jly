@@ -214,15 +214,16 @@ abstract class BaseRecorderService : Service() {
         }
     }
 
-    private fun createOutputFile(): File {
+        private fun createOutputFile(): File {
         val prefs = getPrefs()
-        val prefix = prefs.getString("prefix", "REC_") ?: "REC_"
-        val ext = getNormalizedExt(prefs.getString("suffix", ".MP4"))
+        val prefix = ConfigStore.read(this, "prefix", prefs.getString("prefix", "REC_") ?: "REC_")
+        val ext = getNormalizedExt(ConfigStore.read(this, "suffix", prefs.getString("suffix", ".MP4") ?: ".MP4"))
         val maxGb = prefs.getInt("max_gb", 10)
 
         val defaultDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "AIHaoYong")
-        val customPath = prefs.getString("save_path", defaultDir.absolutePath)?.trim()
-        var dir = if (!customPath.isNullOrEmpty()) File(customPath) else defaultDir
+        val customPath = ConfigStore.read(this, "save_path", prefs.getString("save_path", defaultDir.absolutePath) ?: defaultDir.absolutePath).trim()
+        var dir = if (customPath.isNotEmpty()) File(customPath) else defaultDir
+
         if (!dir.exists() && !dir.mkdirs()) {
             dir = defaultDir
             if (!dir.exists()) dir.mkdirs()
