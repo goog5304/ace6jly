@@ -187,7 +187,10 @@ Card(modifier = Modifier.fillMaxWidth()) {
         Text("3. 自定义保存路径与后缀", fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
             value = savePath,
-            onValueChange = { savePath = it },
+            onValueChange = {
+                savePath = it
+                prefs.edit().putString("save_path", it.trim()).commit()
+            },
             label = { Text("保存文件夹路径（不存在自动创建）") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
@@ -195,14 +198,20 @@ Card(modifier = Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = prefix,
-                onValueChange = { prefix = it },
+                onValueChange = {
+                    prefix = it
+                    prefs.edit().putString("prefix", it).commit()
+                },
                 label = { Text("前缀") },
                 modifier = Modifier.weight(1f),
                 singleLine = true
             )
             OutlinedTextField(
                 value = suffix,
-                onValueChange = { suffix = it },
+                onValueChange = {
+                    suffix = it
+                    prefs.edit().putString("suffix", it).commit()
+                },
                 label = { Text("文件后缀 (如 .MP4)") },
                 modifier = Modifier.weight(1f),
                 singleLine = true
