@@ -92,7 +92,6 @@ object CameraHelper {
         }.start()
     }
 }
-
 abstract class BaseRecorderService : Service() {
 
     private var cameraDevice: CameraDevice? = null
@@ -120,16 +119,20 @@ abstract class BaseRecorderService : Service() {
             return START_NOT_STICKY
         }
 
-        startForegroundNotification()
-        CameraHelper.applyRootKeepAlive(packageName)
-        attachInvisibleOverlay()
-
-        if (!isRecording) {
-            startBackgroundThread()
-            startRecordingFlow()
+        try {
+            startForegroundNotification()
+            attachInvisibleOverlay()
+            if (!isRecording) {
+                startBackgroundThread()
+                startRecordingFlow()
+            }
+        } catch (e: Exception) {
+            showToast("启动服务异常: ${e.message}")
+            stopSelf()
         }
         return START_STICKY
     }
+
     private fun startForegroundNotification() {
         val hasCamera = androidx.core.content.ContextCompat.checkSelfPermission(
             this, android.Manifest.permission.CAMERA
