@@ -68,7 +68,7 @@ var suffix by remember { mutableStateOf(prefs.getString("suffix", ".MP4") ?: ".M
     }
 
         LaunchedEffect(Unit) {
-        CameraHelper.applyRootKeepAlive(context.packageName)
+    
         val perms = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
