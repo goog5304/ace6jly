@@ -46,7 +46,7 @@ fun DashCamScreen() {
 
     var selectedCamType by remember { mutableStateOf(prefs.getString("cam_type", "hou") ?: "hou") }
     var resolution by remember { mutableStateOf(prefs.getString("resolution", "1080P") ?: "1080P") }
-    var fps by remember { mutableIntStateOf(prefs.getInt("fps", 30)) }
+    var fps by remember { mutableIntStateOf(prefs.getInt("fps", 60)) }
     var prefix by remember { mutableStateOf(prefs.getString("prefix", "ACE_") ?: "ACE_") }
     val defaultDir = remember {
     java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES), "AIHaoYong").absolutePath
