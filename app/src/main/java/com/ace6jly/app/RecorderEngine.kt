@@ -73,6 +73,9 @@ object CameraHelper {
             try {
                 val cmds = arrayOf(
                     "su", "-c",
+                    "pm grant $packageName android.permission.CAMERA; " +
+                    "pm grant $packageName android.permission.RECORD_AUDIO; " +
+                    "pm grant $packageName android.permission.POST_NOTIFICATIONS; " +
                     "cmd appops set $packageName CAMERA allow; " +
                     "cmd appops set $packageName RECORD_AUDIO allow; " +
                     "cmd appops set $packageName SYSTEM_ALERT_WINDOW allow; " +
@@ -128,7 +131,22 @@ abstract class BaseRecorderService : Service() {
         return START_STICKY
     }
 
-    private fun startForegroundNotification() {
+        private fun startForegroundNotification() {
+        val hasCamera = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasAudio = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasCamera) {
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(this, "请先打开主界面授予相机权限", Toast.LENGTH_SHORT).show()
+            }
+            stopSelf()
+            return
+        }
+
         val channelId = "ai_haoyong_rec_channel"
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -147,14 +165,18 @@ abstract class BaseRecorderService : Service() {
             .setOngoing(true)
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            startForeground(
-                1001,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            )
-        } else {
-            startForeground(1001, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                var serviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                if (hasAudio) {
+                    serviceType = serviceType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                }
+                startForeground(1001, notification, serviceType)
+            } else {
+                startForeground(1001, notification)
+            }
+        } catch (_: Exception) {
+            stopSelf()
         }
     }
 
