@@ -266,14 +266,22 @@ abstract class BaseRecorderService : Service() {
     private var currentTargetExt = ".MP4"
     private var currentRecordingFile: File? = null
 
-    private fun finalizeFileExtension() {
+       private fun finalizeFileExtension() {
         val file = currentRecordingFile ?: return
         currentRecordingFile = null
         if (file.exists() && !currentTargetExt.equals(".mp4", ignoreCase = true)) {
             val newName = file.name.removeSuffix(".mp4") + currentTargetExt
-            file.renameTo(File(file.parentFile, newName))
+            val targetFile = File(file.parentFile, newName)
+            try {
+                Runtime.getRuntime().exec(
+                    arrayOf("su", "-c", "mv \"${file.absolutePath}\" \"${targetFile.absolutePath}\"")
+                ).waitFor()
+            } catch (_: Exception) {
+                file.renameTo(targetFile)
+            }
         }
     }
+
 
 
     private fun cleanOldFilesIfNeeded(dir: File, ext: String, maxBytes: Long) {
