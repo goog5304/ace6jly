@@ -283,13 +283,14 @@ abstract class BaseRecorderService : Service() {
             oldest.delete()
         }
     }
-
-
     private fun setupMediaRecorder(): MediaRecorder {
         val prefs = getPrefs()
         val is4K = prefs.getString("resolution", "1080P") == "4K"
         val fps = prefs.getInt("fps", 30)
-        val recordAudio = prefs.getBoolean("audio", true)
+        val hasAudioPerm = androidx.core.content.ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val recordAudio = prefs.getBoolean("audio", true) && hasAudioPerm
 
         val width = if (is4K) 3840 else 1920
         val height = if (is4K) 2160 else 1080
@@ -313,7 +314,10 @@ abstract class BaseRecorderService : Service() {
         }
         recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
         recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        recorder.setOutputFile(createOutputFile().absolutePath)
+
+        val outFile = createOutputFile()
+        recorder.setOutputFile(outFile.absolutePath)
+
         recorder.setVideoEncodingBitRate(bitRate)
         recorder.setVideoFrameRate(fps)
         recorder.setVideoSize(width, height)
@@ -350,10 +354,12 @@ abstract class BaseRecorderService : Service() {
                 override fun onError(camera: CameraDevice, error: Int) {
                     camera.close()
                     cameraDevice = null
+                    showToast("相机硬件打开失败 (错误码: $error)")
                 }
             }, backgroundHandler)
         } catch (e: Exception) {
-            e.printStackTrace()
+            showToast("录制初始化失败: ${e.message}")
+            stopSelf()
         }
     }
 
@@ -361,14 +367,12 @@ abstract class BaseRecorderService : Service() {
         val camera = cameraDevice ?: return
         val recorder = mediaRecorder ?: return
         val surface: Surface = recorder.surface
-        val fps = getPrefs().getInt("fps", 30)
 
         try {
             val requestBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
                 addTarget(surface)
                 set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
                 set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-                set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, android.util.Range(fps, fps))
             }
 
             camera.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
@@ -381,14 +385,22 @@ abstract class BaseRecorderService : Service() {
                         backgroundHandler?.removeCallbacks(segmentRunnable)
                         backgroundHandler?.postDelayed(segmentRunnable, segmentMinutes * 60 * 1000L)
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        showToast("启动录制流失败: ${e.message}")
                     }
                 }
 
-                override fun onConfigureFailed(session: CameraCaptureSession) {}
+                override fun onConfigureFailed(session: CameraCaptureSession) {
+                    showToast("相机参数配置失败，请尝试切换为1080P")
+                }
             }, backgroundHandler)
         } catch (e: Exception) {
-            e.printStackTrace()
+            showToast("创建会话异常: ${e.message}")
+        }
+    }
+
+    private fun showToast(msg: String) {
+        Handler(Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -410,7 +422,7 @@ abstract class BaseRecorderService : Service() {
             mediaRecorder = setupMediaRecorder()
             startCaptureSession(segmentMinutes)
         } catch (e: Exception) {
-            e.printStackTrace()
+            showToast("切片切换失败: ${e.message}")
         }
     }
 
@@ -429,7 +441,8 @@ abstract class BaseRecorderService : Service() {
             mediaRecorder?.release()
         } catch (_: Exception) {}
         mediaRecorder = null
-finalizeFileExtension()
+        finalizeFileExtension()
+
         try {
             cameraDevice?.close()
         } catch (_: Exception) {}
