@@ -1,6 +1,7 @@
 package com.ace6jly.app
 
 import android.app.ActivityManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -11,9 +12,9 @@ import androidx.annotation.RequiresApi
 
 @RequiresApi(Build.VERSION_CODES.N)
 abstract class BaseCamTileService(
-    private val camType: String,
     private val camLabel: String,
-    private val serviceClass: Class<*>
+    private val serviceClass: Class<*>,
+    private val launchActivityClass: Class<*>
 ) : TileService() {
 
     override fun onStartListening() {
@@ -24,29 +25,28 @@ abstract class BaseCamTileService(
     override fun onClick() {
         super.onClick()
         val isRunning = isServiceRunning(serviceClass)
-        val targetIntent = Intent(this, serviceClass)
 
         if (isRunning) {
-            stopService(targetIntent)
+            stopService(Intent(this, serviceClass))
             updateTileState(false)
-            Toast.makeText(this, "已停止${camLabel}并保存文件", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "已停止${camLabel}并保存", Toast.LENGTH_SHORT).show()
         } else {
-            val prefs = getSharedPreferences("ace6jly_prefs", Context.MODE_PRIVATE)
-            val cameras = CameraHelper.detectCameras(this)
-            val targetCam = cameras.find { it.type == camType } ?: cameras.first()
-
-            prefs.edit()
-                .putString("cam_type", camType)
-                .putString("camera_id", targetCam.id)
-                .commit()
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(targetIntent)
+            val launchIntent = Intent(this, launchActivityClass).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val pendingIntent = PendingIntent.getActivity(
+                    this,
+                    camLabel.hashCode(),
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                startActivityAndCollapse(pendingIntent)
             } else {
-                startService(targetIntent)
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(launchIntent)
             }
             updateTileState(true)
-            Toast.makeText(this, "已开启${camLabel}后台录制", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -72,10 +72,10 @@ abstract class BaseCamTileService(
 }
 
 @RequiresApi(Build.VERSION_CODES.N)
-class QianTileService : BaseCamTileService("qian", "前置", QianService::class.java)
+class QianTileService : BaseCamTileService("前置", QianService::class.java, QianActivity::class.java)
 
 @RequiresApi(Build.VERSION_CODES.N)
-class HouTileService : BaseCamTileService("hou", "后置", HouService::class.java)
+class HouTileService : BaseCamTileService("后置", HouService::class.java, HouActivity::class.java)
 
 @RequiresApi(Build.VERSION_CODES.N)
-class GuangTileService : BaseCamTileService("guang", "广角", GuangService::class.java)
+class GuangTileService : BaseCamTileService("广角", GuangService::class.java, GuangActivity::class.java)
