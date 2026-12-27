@@ -27,35 +27,33 @@
             </intent-filter>
         </activity>
 
-        <!-- 新增的 4 个快捷活动入口 -->
+               <!-- 新增的 4 个快捷活动入口 -->
         <activity
             android:name=".QianActivity"
             android:label="Qian (前置录制)"
             android:exported="true"
-            android:theme="@android:style/Theme.NoDisplay" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".HouActivity"
             android:label="Hou (后置录制)"
             android:exported="true"
-            android:theme="@android:style/Theme.NoDisplay" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".GuangActivity"
             android:label="Guang (广角录制)"
             android:exported="true"
-            android:theme="@android:style/Theme.NoDisplay" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".StopActivity"
             android:label="Stop (停止并保存)"
             android:exported="true"
-            android:theme="@android:style/Theme.NoDisplay" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- 原有的三个独立进程 <service> 保留在下面不动 -->
-
-
-               <service
+        <service
             android:name=".QianService"
             android:process=":qian"
             android:enabled="true"
@@ -110,4 +108,3 @@
         </service>
     </application>
 </manifest>
-
