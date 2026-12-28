@@ -317,10 +317,11 @@ abstract class BaseRecorderService : Service() {
         }
     }
 
-    private fun setupMediaRecorder(): MediaRecorder {
+       private fun setupMediaRecorder(): MediaRecorder {
         val prefs = getPrefs()
-        val is4K = prefs.getString("resolution", "1080P") == "4K"
-        val fps = prefs.getInt("fps", 60)
+        val isGuang = this is GuangService || prefs.getString("cam_type", "hou") == "guang"
+        val is4K = if (isGuang) false else (prefs.getString("resolution", "1080P") == "4K")
+        val fps = if (isGuang) 30 else prefs.getInt("fps", 60)
         val hasAudioPerm = androidx.core.content.ContextCompat.checkSelfPermission(
             this, android.Manifest.permission.RECORD_AUDIO
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -329,6 +330,7 @@ abstract class BaseRecorderService : Service() {
         val cameraId = prefs.getString("camera_id", "0") ?: "0"
         val (width, height) = getSupportedVideoSize(cameraId, is4K)
         val bitRate = when {
+            isGuang -> 8_000_000
             is4K && fps >= 60 -> 60_000_000
             is4K -> 35_000_000
             fps >= 120 -> 30_000_000
@@ -396,17 +398,34 @@ abstract class BaseRecorderService : Service() {
             stopSelf()
         }
     }
+    private fun getBestFpsRange(camera: CameraDevice, targetFps: Int): android.util.Range<Int>? {
+        return try {
+            val manager = getSystemService(CAMERA_SERVICE) as CameraManager
+            val chars = manager.getCameraCharacteristics(camera.id)
+            val ranges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty()
+            ranges.filter { it.upper == targetFps }.maxByOrNull { it.lower }
+                ?: ranges.filter { it.upper <= targetFps }.maxByOrNull { it.upper * 100 + it.lower }
+                ?: ranges.maxByOrNull { it.upper }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private fun startCaptureSession(segmentMinutes: Int) {
         val camera = cameraDevice ?: return
         val recorder = mediaRecorder ?: return
         val surface: Surface = recorder.surface
+        val isGuang = this is GuangService || getPrefs().getString("cam_type", "hou") == "guang"
+        val targetFps = if (isGuang) 30 else getPrefs().getInt("fps", 60)
 
         try {
             val requestBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
                 addTarget(surface)
                 set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
                 set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                getBestFpsRange(camera, targetFps)?.let { fpsRange ->
+                    set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange)
+                }
             }
 
             camera.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
@@ -431,6 +450,7 @@ abstract class BaseRecorderService : Service() {
             showToast("创建会话异常: ${e.message}")
         }
     }
+
 
     private fun showToast(msg: String) {
         Handler(Looper.getMainLooper()).post {
